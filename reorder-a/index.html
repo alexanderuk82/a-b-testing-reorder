@@ -82,17 +82,18 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
   border-top: 1px solid var(--color-border-decorative); background: var(--color-surface-container);
   transition: opacity var(--duration-moderate) var(--ease-expressive), box-shadow var(--duration-quick) var(--ease-productive), transform var(--duration-moderate) var(--ease-expressive);
   position: relative; -webkit-user-select: none; user-select: none;
+  touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: grab;
 }
 .demo-item--dragging { box-shadow: var(--elevation-3) !important; transform: scale(var(--scale-grow-subtle)); border-radius: var(--radius-s); z-index: 10; border-top-color: transparent; }
 .demo-item--shifting { transition: transform var(--duration-moderate) var(--ease-expressive); }
 .demo-handle {
   width: 48px; height: 56px; display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: none; cursor: grab; color: var(--color-typography-tertiary);
-  border-radius: var(--radius-s); flex-shrink: 0; touch-action: none;
+  background: none; border: none; cursor: inherit; color: var(--color-typography-tertiary);
+  border-radius: var(--radius-s); flex-shrink: 0;
   transition: background var(--duration-quick) var(--ease-productive), color var(--duration-quick) var(--ease-productive);
 }
 .demo-handle:hover { background: var(--list-item-hover); color: var(--color-typography-secondary); }
-.demo-handle:active { cursor: grabbing; background: var(--list-item-pressed); }
+.demo-handle:active { background: var(--list-item-pressed); }
 .demo-label { flex: 1; font-size: 15px; font-weight: 500; color: var(--color-typography-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .demo-arrow {
   width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center;
@@ -138,7 +139,7 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
       <button class="demo-back" aria-label="Go back">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </button>
-      <span class="demo-screen-title">Customise</span>
+      <span class="demo-screen-title">Customise your Discover</span>
     </div>
     <ul class="demo-list" id="demoList" role="listbox" aria-label="Reorderable sections"></ul>
     <div class="demo-actions">
@@ -156,14 +157,13 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
   'use strict';
 
   var SEED = [
-    { id:'markets', label:'Markets' },
+    { id:'markets', label:'Browse by markets' },
     { id:'popular', label:'Popular this week' },
-    { id:'ajbell', label:'AJ Bell funds' },
     { id:'favourites', label:'Our favourite funds lists' },
-    { id:'sectors', label:'Sectors' },
+    { id:'sectors', label:'Browse by sector' },
     { id:'region', label:'Browse by Region' },
-    { id:'trust', label:'Investment trust select list' },
-    { id:'collections', label:'All collections' },
+    { id:'trust', label:'Trusted investors' },
+    { id:'collections', label:'Up and coming' },
     { id:'learn', label:'Learn and Grow' }
   ];
 
@@ -215,7 +215,7 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
           if (e.key === 'ArrowUp' && index > 0) { e.preventDefault(); moveItem(index, -1, true); }
           else if (e.key === 'ArrowDown' && index < total - 1) { e.preventDefault(); moveItem(index, 1, true); }
         });
-        initDrag(handle, index);
+        initDrag(li, index);
         li.appendChild(handle); li.appendChild(lbl);
 
         var down = document.createElement('button');
@@ -278,60 +278,80 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
     announce('Changes saved'); showToast('Changes saved successfully');
   });
 
-  function initDrag(handle, idx) {
+  function initDrag(el, idx) {
     var startY = 0, curY = 0, dragging = false, holdTimer = null;
     var clone = null, placeholder = null, sourceEl = null;
     var originIdx = idx, dropIdx = idx;
-    handle.addEventListener('pointerdown', function(e) {
-      if (animating) return; e.preventDefault();
-      startY = curY = e.clientY; handle.setPointerCapture(e.pointerId);
-      holdTimer = setTimeout(function() { beginDrag(); }, 300);
-      handle.addEventListener('pointermove', onMove);
-      handle.addEventListener('pointerup', onEnd);
-      handle.addEventListener('pointercancel', onEnd);
+    var scrollBlocker = null;
+    var itemCenters = null;
+    el.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+    el.addEventListener('touchstart', function(e) {
+      if (!e.target.closest('.demo-arrow')) e.preventDefault();
+    }, { passive: false });
+    function cleanup() {
+      if (scrollBlocker) { document.removeEventListener('touchmove', scrollBlocker); scrollBlocker = null; }
+      document.body.style.overflow = '';
+    }
+    el.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('.demo-arrow')) return;
+      if (animating) return;
+      e.preventDefault();
+      startY = curY = e.clientY;
+      scrollBlocker = function(ev) { ev.preventDefault(); };
+      document.addEventListener('touchmove', scrollBlocker, { passive: false });
+      beginDrag();
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onEnd);
+      document.addEventListener('pointercancel', onEnd);
     });
     function onMove(e) {
       curY = e.clientY;
-      if (!dragging) { if (Math.abs(curY - startY) > 8 && holdTimer) { clearTimeout(holdTimer); holdTimer = null; } return; }
+      if (!dragging) { if (Math.abs(curY - startY) > 8 && holdTimer) { clearTimeout(holdTimer); holdTimer = null; cleanup(); removeDocListeners(); } return; }
+      e.preventDefault();
       var dy = curY - startY;
+      clone.style.transition = 'none';
       clone.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
-      var visibleItems = Array.prototype.slice.call(listEl.querySelectorAll('.demo-item'));
       var newIdx = originIdx;
-      for (var j = 0; j < visibleItems.length; j++) {
-        var r = visibleItems[j].getBoundingClientRect();
-        if (curY < r.top + r.height / 2) { newIdx = j; break; } newIdx = j + 1;
+      for (var j = 0; j < itemCenters.length; j++) {
+        if (curY < itemCenters[j]) { newIdx = j; break; } newIdx = j + 1;
       }
       if (newIdx > items.length - 1) newIdx = items.length - 1;
       if (newIdx !== dropIdx) {
-        var children = Array.prototype.slice.call(listEl.children);
-        var placeholderPos = children.indexOf(placeholder);
-        if (newIdx <= placeholderPos) {
-          listEl.insertBefore(placeholder, children.filter(function(c){ return c !== placeholder; })[newIdx] || null);
+        var childrenPos = Array.prototype.slice.call(listEl.children).filter(function(c) { return c !== placeholder && c !== sourceEl; });
+        if (newIdx < childrenPos.length) {
+          listEl.insertBefore(placeholder, childrenPos[newIdx]);
         } else {
-          var t = children.filter(function(c){ return c !== placeholder; })[newIdx];
-          if (t && t.nextSibling) listEl.insertBefore(placeholder, t.nextSibling);
-          else listEl.appendChild(placeholder);
+          listEl.appendChild(placeholder);
         }
         dropIdx = newIdx;
       }
     }
+    function removeDocListeners() {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onEnd);
+      document.removeEventListener('pointercancel', onEnd);
+    }
     function onEnd() {
       clearTimeout(holdTimer); holdTimer = null;
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onEnd);
-      handle.removeEventListener('pointercancel', onEnd);
+      removeDocListeners();
       if (dragging) finishDrag();
+      else cleanup();
     }
     function beginDrag() {
       dragging = true; animating = true;
+      document.body.style.overflow = 'hidden';
       sourceEl = listEl.querySelectorAll('.demo-item')[idx];
-      if (!sourceEl) { dragging = false; animating = false; return; }
+      if (!sourceEl) { dragging = false; animating = false; cleanup(); return; }
       var rect = sourceEl.getBoundingClientRect();
       clone = sourceEl.cloneNode(true); clone.classList.add('demo-item--dragging');
       clone.style.position = 'fixed'; clone.style.top = rect.top + 'px'; clone.style.left = rect.left + 'px';
       clone.style.width = rect.width + 'px'; clone.style.zIndex = '100'; clone.style.pointerEvents = 'none';
-      clone.style.transition = 'box-shadow 100ms cubic-bezier(0.2,0,0.38,0.9), transform 0ms';
+      clone.style.transform = 'scale(1)'; clone.style.boxShadow = 'none';
+      clone.style.transition = 'transform 150ms cubic-bezier(0.2,0,0.38,0.9), box-shadow 150ms cubic-bezier(0.2,0,0.38,0.9)';
       clone.setAttribute('aria-hidden', 'true'); document.body.appendChild(clone);
+      requestAnimationFrame(function() { requestAnimationFrame(function() {
+        if (clone) { clone.style.transform = 'scale(1.02)'; clone.style.boxShadow = '0 6px 16px rgba(0,0,0,0.12)'; }
+      }); });
       placeholder = document.createElement('li');
       placeholder.style.height = rect.height + 'px'; placeholder.style.background = 'var(--color-surface-base)';
       placeholder.style.borderRadius = 'var(--radius-xs)'; placeholder.style.border = '2px dashed var(--color-border-decorative)';
@@ -339,10 +359,16 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
       placeholder.setAttribute('aria-hidden', 'true');
       sourceEl.style.display = 'none'; listEl.insertBefore(placeholder, sourceEl);
       originIdx = idx; dropIdx = idx; announce('Dragging ' + items[idx].label);
+      var vis = Array.prototype.slice.call(listEl.querySelectorAll('.demo-item')).filter(function(v) { return v !== sourceEl; });
+      itemCenters = [];
+      for (var k = 0; k < vis.length; k++) {
+        var cr = vis[k].getBoundingClientRect();
+        itemCenters.push(cr.top + cr.height / 2);
+      }
     }
     function finishDrag() {
       dragging = false;
-      if (!clone || !placeholder) { animating = false; return; }
+      if (!clone || !placeholder) { animating = false; cleanup(); return; }
       var phRect = placeholder.getBoundingClientRect();
       var baseTop = parseFloat(clone.style.top), baseLeft = parseFloat(clone.style.left);
       var settleX = phRect.left - baseLeft, settleY = phRect.top - baseTop;
@@ -358,7 +384,7 @@ h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; line
           var moved = items.splice(originIdx, 1)[0]; items.splice(dropIdx, 0, moved);
           announce(items[dropIdx].label + ' moved to position ' + (dropIdx + 1) + ' of ' + items.length);
         }
-        animating = false; render();
+        animating = false; render(); cleanup();
       }, 230);
     }
   }
