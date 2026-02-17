@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reorder Component — A/B/C Testing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&display=swap" rel="stylesheet">
+<style>
+/* ============================================
+   DESIGN TOKENS (CSS Custom Properties)
+   ============================================ */
+:root {
+  --color-neutral-white: #ffffff;
+  --color-neutral-black: #1a1a1a;
+  --color-gray-zinc-200: #d5d5d5;
+  --color-gray-zinc-600: #4c4c4c;
+  --color-gray-zinc-700: #2b2b2b;
+  --color-gray-zinc-800: #1a1a1a;
+  --color-gray-zinc-base: #747373;
+  --color-gray-stone-300: #f5f5f2;
+  --color-gray-stone-400: #f0f0ec;
+  --color-gray-stone-base: #ebebe6;
+  --color-focus: #391bb2;
+
+  --color-typography-primary: var(--color-gray-zinc-800);
+  --color-typography-secondary: var(--color-gray-zinc-600);
+  --color-typography-tertiary: var(--color-gray-zinc-base);
+  --color-interactive-functional: var(--color-gray-zinc-600);
+  --color-interactive-disabled: var(--color-gray-zinc-200);
+  --color-interactive-disabled-contrast: var(--color-gray-zinc-base);
+  --color-surface-base: var(--color-gray-stone-300);
+  --color-surface-container: var(--color-neutral-white);
+  --color-border-decorative: var(--color-gray-stone-400);
+
+  --size-half: 4px;
+  --size-base: 8px;
+  --size-base-half: 12px;
+  --size-2: 16px;
+  --size-3: 24px;
+  --size-4: 32px;
+  --size-5: 40px;
+  --size-6: 48px;
+  --size-8: 64px;
+
+  --radius-xs: 4px;
+  --radius-s: 8px;
+  --radius-base: 16px;
+  --radius-m: 24px;
+  --radius-full: 999px;
+
+  --border-light: 1px;
+  --border-medium: 2px;
+
+  --duration-instant: 50ms;
+  --duration-quick: 100ms;
+  --duration-moderate: 200ms;
+  --duration-slow: 300ms;
+  --ease-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.4, 0.14, 1, 1);
+
+  --elevation-0: 0 0 0 0 rgba(0,0,0,0);
+  --elevation-3: 0 6px 16px rgba(0,0,0,0.12);
+
+  --scale-grow-subtle: 1.02;
+
+  --list-item-hover: rgba(0,0,0,0.04);
+  --list-item-pressed: rgba(0,0,0,0.08);
+
+  --btn-primary-bg: #7a1c29;
+  --btn-primary-text: #ffffff;
+  --btn-primary-border: #7a1c29;
+  --btn-secondary-bg: #ebebe6;
+  --btn-secondary-text: #7a1c29;
+  --btn-secondary-border: #ebebe6;
+  --btn-radius: 40px;
+  --btn-padding-v: 8px;
+  --btn-padding-h: 16px;
+  --btn-gap: 8px;
+  --btn-font-size: 15.11px;
+  --btn-line-height: 27.2px;
+  --btn-border-width: 0px;
+  --btn-disabled-bg: var(--color-interactive-disabled);
+  --btn-disabled-text: var(--color-interactive-disabled-contrast);
+
+  --touch-min: 48px;
+  --doc-bg: #f8f7f4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-quick: 0ms;
+    --duration-moderate: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+/* ============================================
+   RESET & BASE
+   ============================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-typography-primary);
+  background: var(--doc-bg);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* Focus */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute; top: -100%; left: 16px;
+  background: var(--color-focus); color: white;
+  padding: 12px 24px; border-radius: var(--radius-s);
+  font-weight: 600; z-index: 9999; text-decoration: none;
+}
+.skip-link:focus { top: 16px; }
+
+/* SR only */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ============================================
+   PAGE HEADER
+   ============================================ */
+.page-header {
+  text-align: center;
+  padding: var(--size-4) var(--size-3) var(--size-2);
+  max-width: 640px;
+  margin: 0 auto;
+}
+.page-header__title {
+  font-size: clamp(24px, 4vw, 36px);
+  margin-bottom: var(--size-base);
+  letter-spacing: -0.02em;
+}
+.page-header__desc {
+  font-size: 16px;
+  color: var(--color-typography-secondary);
+  line-height: 1.6;
+}
+
+/* ============================================
+   INTERACTIVE DEMO
+   ============================================ */
+.demo-phone {
+  width: 400px; max-width: 100%; background: var(--color-neutral-white);
+  border-radius: 32px; box-shadow: 0 2px 4px rgba(0,0,0,0.03), 0 16px 48px rgba(0,0,0,0.10);
+  padding: 16px; border: 1px solid var(--color-border-decorative);
+}
+.demo-screen {
+  border-radius: 20px; overflow: hidden; min-height: 580px;
+  display: flex; flex-direction: column;
+}
+.demo-header {
+  padding: 20px 20px 16px; display: flex; align-items: center; gap: 12px;
+}
+.demo-back {
+  width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; cursor: pointer; border-radius: var(--radius-full);
+  color: var(--color-typography-primary);
+  transition: background var(--duration-quick) var(--ease-productive);
+}
+.demo-back:hover { background: var(--list-item-hover); }
+.demo-screen-title { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; }
+
+/* List */
+.demo-list { flex: 1; padding: 0; list-style: none; position: relative; }
+.demo-item {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 12px 4px 4px;
+  border-top: 1px solid var(--color-border-decorative);
+  background: var(--color-surface-container);
+  transition: opacity var(--duration-moderate) var(--ease-expressive),
+              box-shadow var(--duration-quick) var(--ease-productive),
+              transform var(--duration-moderate) var(--ease-expressive);
+  position: relative; -webkit-user-select: none; user-select: none;
+}
+.demo-item--dragging {
+  box-shadow: var(--elevation-3) !important;
+  transform: scale(var(--scale-grow-subtle));
+  border-radius: var(--radius-s);
+  z-index: 10; border-top-color: transparent;
+}
+.demo-item--shifting { transition: transform var(--duration-moderate) var(--ease-expressive); }
+
+/* Drag handle */
+.demo-handle {
+  width: 48px; height: 56px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; cursor: grab;
+  color: var(--color-typography-tertiary); border-radius: var(--radius-s);
+  flex-shrink: 0; touch-action: none;
+  transition: background var(--duration-quick) var(--ease-productive),
+              color var(--duration-quick) var(--ease-productive);
+}
+.demo-handle:hover { background: var(--list-item-hover); color: var(--color-typography-secondary); }
+.demo-handle:active { cursor: grabbing; background: var(--list-item-pressed); }
+
+/* Label */
+.demo-label {
+  flex: 1; font-size: 15px; font-weight: 500;
+  color: var(--color-typography-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Arrow buttons */
+.demo-arrow {
+  width: 48px; height: 48px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; cursor: pointer;
+  color: var(--color-interactive-functional); border-radius: var(--radius-full);
+  flex-shrink: 0;
+  transition: background var(--duration-quick) var(--ease-productive),
+              color var(--duration-quick) var(--ease-productive),
+              opacity var(--duration-quick) var(--ease-productive);
+}
+.demo-arrow:hover:not(:disabled) { background: var(--list-item-hover); }
+.demo-arrow:active:not(:disabled) { background: var(--list-item-pressed); }
+.demo-arrow:disabled {
+  color: var(--color-interactive-disabled-contrast); opacity: 0.3; cursor: default;
+}
+
+/* Action bar */
+.demo-actions {
+  display: flex; gap: var(--btn-gap);
+  padding: var(--size-2); border-top: 1px solid var(--color-border-decorative); margin-top: auto;
+}
+.demo-btn {
+  flex: 1 0 0; min-height: var(--touch-min);
+  border: var(--btn-border-width) solid transparent; border-radius: var(--btn-radius);
+  padding: var(--btn-padding-v) var(--btn-padding-h);
+  font-family: 'DM Sans', sans-serif; font-size: var(--btn-font-size); font-weight: 600;
+  line-height: var(--btn-line-height); text-align: center;
+  cursor: pointer; position: relative; overflow: hidden;
+  transition: background var(--duration-quick) var(--ease-productive);
+}
+.demo-btn::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  transition: background var(--duration-quick) var(--ease-productive);
+}
+.demo-btn--secondary {
+  background: var(--btn-secondary-bg); color: var(--btn-secondary-text);
+  border-color: var(--btn-secondary-border);
+}
+.demo-btn--secondary:hover::after { background: rgba(0,0,0,0.06); }
+.demo-btn--secondary:active::after { background: rgba(0,0,0,0.10); }
+.demo-btn--primary {
+  background: var(--btn-primary-bg); color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
+}
+.demo-btn--primary:hover::after { background: rgba(0,0,0,0.12); }
+.demo-btn--primary:active::after { background: rgba(0,0,0,0.20); }
+.demo-btn:disabled { background: var(--btn-disabled-bg); color: var(--btn-disabled-text); border-color: var(--btn-disabled-bg); cursor: default; }
+.demo-btn:disabled::after { display: none; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--color-gray-zinc-700); color: var(--color-neutral-white);
+  padding: 12px 24px; border-radius: var(--radius-full);
+  font-size: 14px; font-weight: 500; opacity: 0;
+  transition: transform var(--duration-slow) var(--ease-expressive), opacity var(--duration-moderate) var(--ease-enter);
+  z-index: 200; pointer-events: none;
+}
+.toast--show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* Comparison layout */
+.demo-compare {
+  display: flex; gap: var(--size-4); justify-content: center; flex-wrap: wrap;
+  padding: var(--size-3) var(--size-3) var(--size-8);
+}
+.demo-variant { display: flex; flex-direction: column; align-items: center; gap: var(--size-2); }
+.demo-variant__label {
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; text-align: center;
+}
+.demo-variant__sublabel {
+  font-size: 13px; color: var(--color-typography-secondary); text-align: center; max-width: 280px;
+}
+.demo-variant__tags {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px;
+}
+.demo-tag {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  padding: 3px 10px; border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.demo-tag--save { background: rgba(122,28,41,0.08); color: #7a1c29; }
+.demo-tag--auto { background: rgba(57,27,178,0.08); color: var(--color-focus); }
+.demo-tag--toast { background: rgba(27,138,58,0.08); color: #1b8a3a; }
+.demo-tag--no-toast { background: rgba(0,0,0,0.04); color: var(--color-typography-tertiary); }
+.demo-variant__note {
+  font-size: 13px; color: var(--color-typography-secondary); text-align: center;
+  max-width: 340px; line-height: 1.5; margin-top: 8px;
+  font-style: italic;
+}
+</style>
+</head>
+<body>
+
+<a href="#main" class="skip-link">Skip to main content</a>
+
+<main id="main">
+
+<div class="page-header">
+  <h1 class="page-header__title">A/B/C Comparison</h1>
+  <p class="page-header__desc">Three interaction variants for the reorder controls. Each tests a different combination of icons, save model, and feedback. Try each and observe which feels clearest.</p>
+</div>
+
+<div class="demo-compare">
+  <!-- VARIANT A: Arrows -->
+  <div class="demo-variant">
+    <span class="demo-variant__label">Variant A</span>
+    <p class="demo-variant__sublabel">Simple arrows (up/down chevrons)</p>
+    <div class="demo-variant__tags">
+      <span class="demo-tag demo-tag--save">Save action</span>
+      <span class="demo-tag demo-tag--toast">Toast</span>
+    </div>
+    <div class="demo-phone">
+      <div class="demo-screen">
+        <div class="demo-header">
+          <button class="demo-back" aria-label="Go back">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="demo-screen-title">Customise</span>
+        </div>
+        <ul class="demo-list" id="demoListA" role="listbox" aria-label="Reorderable sections, variant A"></ul>
+        <div class="demo-actions">
+          <button class="demo-btn demo-btn--secondary" id="btnResetA" >Reset</button>
+          <button class="demo-btn demo-btn--primary" id="btnApplyA" >Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VARIANT B: Reorder Icons -->
+  <div class="demo-variant">
+    <span class="demo-variant__label">Variant B</span>
+    <p class="demo-variant__sublabel">Reorder icons (swap metaphor)</p>
+    <div class="demo-variant__tags">
+      <span class="demo-tag demo-tag--save">Save action</span>
+      <span class="demo-tag demo-tag--no-toast">No toast</span>
+    </div>
+    <div class="demo-phone">
+      <div class="demo-screen">
+        <div class="demo-header">
+          <button class="demo-back" aria-label="Go back">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="demo-screen-title">Customise</span>
+        </div>
+        <ul class="demo-list" id="demoListB" role="listbox" aria-label="Reorderable sections, variant B"></ul>
+        <div class="demo-actions">
+          <button class="demo-btn demo-btn--secondary" id="btnResetB" disabled>Reset</button>
+          <button class="demo-btn demo-btn--primary" id="btnApplyB" disabled>Save</button>
+        </div>
+      </div>
+    </div>
+    <p class="demo-variant__note">Buttons start disabled. They become active once you move an item, so the user knows there are unsaved changes.</p>
+  </div>
+
+  <!-- VARIANT C: Drag Only -->
+  <div class="demo-variant">
+    <span class="demo-variant__label">Variant C</span>
+    <p class="demo-variant__sublabel">Drag &amp; drop only (no buttons)</p>
+    <div class="demo-variant__tags">
+      <span class="demo-tag demo-tag--auto">Auto-save</span>
+      <span class="demo-tag demo-tag--toast">Toast</span>
+    </div>
+    <div class="demo-phone">
+      <div class="demo-screen">
+        <div class="demo-header">
+          <button class="demo-back" aria-label="Go back">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <span class="demo-screen-title">Customise</span>
+        </div>
+        <ul class="demo-list" id="demoListC" role="listbox" aria-label="Reorderable sections, variant C"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="liveRegionA" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="liveRegionB" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="liveRegionC" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ======= JS ======= -->
+<script>
+(function() {
+  'use strict';
+
+  var SEED = [
+    { id:'markets', label:'Markets' },
+    { id:'popular', label:'Popular this week' },
+    { id:'ajbell', label:'AJ Bell funds' },
+    { id:'favourites', label:'Our favourite funds lists' },
+    { id:'sectors', label:'Sectors' },
+    { id:'region', label:'Browse by Region' },
+    { id:'trust', label:'Investment trust select list' },
+    { id:'collections', label:'All collections' },
+    { id:'learn', label:'Learn and Grow' }
+  ];
+
+  var toastEl = document.getElementById('toast');
+
+  /* ---- SVG ICONS ---- */
+  var ICON_ARROW_DOWN = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
+  var ICON_ARROW_UP   = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+
+  /* Reorder icons — C-curve + two squares (swap metaphor) */
+  var ICON_REORDER_UP = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">'
+    + '<path d="M8 20C0 18 0 6 10 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    + '<path d="M7.5 1.5L10.5 4L7.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<rect x="14" y="2" width="8" height="8" rx="1.5" fill="currentColor"/>'
+    + '<rect x="14" y="14" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>'
+    + '</svg>';
+
+  var ICON_REORDER_DOWN = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">'
+    + '<path d="M8 4C0 6 0 18 10 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    + '<path d="M7.5 17.5L10.5 20L7.5 22.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<rect x="14" y="2" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.5"/>'
+    + '<rect x="14" y="14" width="8" height="8" rx="1.5" fill="currentColor"/>'
+    + '</svg>';
+
+  var ICON_HANDLE = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="4" r="1.5"/><circle cx="15" cy="4" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/><circle cx="9" cy="16" r="1.5"/><circle cx="15" cy="16" r="1.5"/><circle cx="9" cy="22" r="1.5"/><circle cx="15" cy="22" r="1.5"/></svg>';
+
+  /* ---- TOAST ---- */
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('toast--show');
+    setTimeout(function(){ toastEl.classList.remove('toast--show'); }, 2500);
+  }
+
+  /* ===================================================
+     FACTORY — creates one independent reorder demo
+     =================================================== */
+  function createDemo(cfg) {
+    var listEl    = cfg.listEl;
+    var btnReset  = cfg.btnReset;
+    var btnApply  = cfg.btnApply;
+    var liveEl    = cfg.liveRegion;
+    var iconDown   = cfg.iconDown;
+    var iconUp     = cfg.iconUp;
+    var showArrows = cfg.showArrows !== false;
+    var autoSave   = cfg.autoSave === true;
+    var useToast   = cfg.showToast !== false;
+    var dirtyButtons = cfg.dirtyButtons === true;
+
+    var items    = SEED.map(function(o){ return {id:o.id, label:o.label}; });
+    var original = SEED.map(function(o){ return {id:o.id, label:o.label}; });
+    var animating = false;
+
+    function announce(msg) {
+      liveEl.textContent = '';
+      setTimeout(function(){ liveEl.textContent = msg; }, 50);
+    }
+
+    /* ---- RENDER ---- */
+    function render() {
+      listEl.innerHTML = '';
+      var total = items.length;
+
+      for (var i = 0; i < total; i++) {
+        (function(index) {
+          var item = items[index];
+          var li = document.createElement('li');
+          li.className = 'demo-item';
+          li.dataset.id = item.id;
+          li.dataset.index = index;
+          li.setAttribute('role', 'option');
+          li.setAttribute('aria-label', item.label + ', position ' + (index + 1) + ' of ' + total);
+
+          var handle = document.createElement('button');
+          handle.className = 'demo-handle';
+          handle.setAttribute('type', 'button');
+          handle.setAttribute('aria-label', 'Drag to reorder ' + item.label);
+          handle.innerHTML = ICON_HANDLE;
+
+          var lbl = document.createElement('span');
+          lbl.className = 'demo-label';
+          lbl.textContent = item.label;
+
+          handle.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowUp' && index > 0) { e.preventDefault(); moveItem(index, -1, true); }
+            else if (e.key === 'ArrowDown' && index < total - 1) { e.preventDefault(); moveItem(index, 1, true); }
+          });
+
+          initDrag(handle, index);
+
+          li.appendChild(handle);
+          li.appendChild(lbl);
+
+          if (showArrows) {
+            var down = document.createElement('button');
+            down.className = 'demo-arrow';
+            down.setAttribute('type', 'button');
+            down.setAttribute('aria-label', 'Move ' + item.label + ' down');
+            down.innerHTML = iconDown;
+            if (index === total - 1) down.disabled = true;
+
+            var up = document.createElement('button');
+            up.className = 'demo-arrow';
+            up.setAttribute('type', 'button');
+            up.setAttribute('aria-label', 'Move ' + item.label + ' up');
+            up.innerHTML = iconUp;
+            if (index === 0) up.disabled = true;
+
+            down.addEventListener('click', function() { moveItem(index, 1); });
+            up.addEventListener('click', function() { moveItem(index, -1); });
+
+            li.appendChild(down);
+            li.appendChild(up);
+          }
+          listEl.appendChild(li);
+        })(i);
+      }
+      updateDirty();
+    }
+
+    /* ---- MOVE ---- */
+    function moveItem(from, dir, returnFocus) {
+      if (animating) return;
+      var to = from + dir;
+      if (to < 0 || to >= items.length) return;
+      animating = true;
+
+      var rows = listEl.querySelectorAll('.demo-item');
+      var a = rows[from];
+      var b = rows[to];
+      if (!a || !b) { animating = false; return; }
+
+      var aRect = a.getBoundingClientRect();
+      var bRect = b.getBoundingClientRect();
+      var delta = bRect.top - aRect.top;
+
+      a.style.transition = 'none';
+      b.style.transition = 'none';
+      a.style.transform = 'translateY(0)';
+      b.style.transform = 'translateY(0)';
+      void a.offsetHeight;
+      a.style.transition = '';
+      b.style.transition = '';
+
+      a.classList.add('demo-item--shifting');
+      b.classList.add('demo-item--shifting');
+      a.style.transform = 'translateY(' + delta + 'px)';
+      b.style.transform = 'translateY(' + (-delta) + 'px)';
+
+      setTimeout(function() {
+        a.classList.remove('demo-item--shifting');
+        b.classList.remove('demo-item--shifting');
+        a.style.transform = '';
+        b.style.transform = '';
+
+        var tmp = items[from];
+        items[from] = items[to];
+        items[to] = tmp;
+
+        animating = false;
+        render();
+
+        announce(items[to].label + ' moved to position ' + (to + 1) + ' of ' + items.length);
+        if (autoSave) commitAutoSave();
+
+        if (returnFocus) {
+          var newRows = listEl.querySelectorAll('.demo-item');
+          var target = newRows[to];
+          if (target) {
+            var h = target.querySelector('.demo-handle');
+            if (h) h.focus();
+          }
+        }
+      }, 220);
+    }
+
+    /* ---- DIRTY ---- */
+    function updateDirty() {
+      if (!dirtyButtons || !btnReset || !btnApply) return;
+      var dirty = false;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].id !== original[i].id) { dirty = true; break; }
+      }
+      btnReset.disabled = !dirty;
+      btnApply.disabled = !dirty;
+    }
+
+    /* ---- AUTO-SAVE (instant commit after every reorder) ---- */
+    function commitAutoSave() {
+      original = items.map(function(o){ return {id:o.id, label:o.label}; });
+      if (useToast) showToast('Order updated');
+    }
+
+    /* ---- RESET / SAVE ---- */
+    if (!autoSave) {
+      btnReset.addEventListener('click', function() {
+        items = original.map(function(o){ return {id:o.id, label:o.label}; });
+        render();
+        announce('Changes reset');
+        if (useToast) showToast('Changes have been reset');
+      });
+      btnApply.addEventListener('click', function() {
+        original = items.map(function(o){ return {id:o.id, label:o.label}; });
+        updateDirty();
+        announce('Changes saved');
+        if (useToast) showToast('Changes saved successfully');
+      });
+    }
+
+    /* ===== DRAG & DROP ===== */
+    function initDrag(handle, idx) {
+      var startY = 0, curY = 0, dragging = false, holdTimer = null;
+      var clone = null, placeholder = null, sourceEl = null;
+      var originIdx = idx, dropIdx = idx;
+
+      handle.addEventListener('pointerdown', function(e) {
+        if (animating) return;
+        e.preventDefault();
+        startY = curY = e.clientY;
+        handle.setPointerCapture(e.pointerId);
+        holdTimer = setTimeout(function() { beginDrag(); }, 300);
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onEnd);
+        handle.addEventListener('pointercancel', onEnd);
+      });
+
+      function onMove(e) {
+        curY = e.clientY;
+        if (!dragging) {
+          if (Math.abs(curY - startY) > 8 && holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          return;
+        }
+        var dy = curY - startY;
+        clone.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
+
+        var visibleItems = Array.prototype.slice.call(listEl.querySelectorAll('.demo-item'));
+        var newIdx = originIdx;
+        for (var j = 0; j < visibleItems.length; j++) {
+          var r = visibleItems[j].getBoundingClientRect();
+          if (curY < r.top + r.height / 2) { newIdx = j; break; }
+          newIdx = j + 1;
+        }
+        if (newIdx > items.length - 1) newIdx = items.length - 1;
+
+        if (newIdx !== dropIdx) {
+          var children = Array.prototype.slice.call(listEl.children);
+          var placeholderPos = children.indexOf(placeholder);
+          if (newIdx <= placeholderPos) {
+            listEl.insertBefore(placeholder, children.filter(function(c){ return c !== placeholder; })[newIdx] || null);
+          } else {
+            var t = children.filter(function(c){ return c !== placeholder; })[newIdx];
+            if (t && t.nextSibling) listEl.insertBefore(placeholder, t.nextSibling);
+            else listEl.appendChild(placeholder);
+          }
+          dropIdx = newIdx;
+        }
+      }
+
+      function onEnd() {
+        clearTimeout(holdTimer); holdTimer = null;
+        handle.removeEventListener('pointermove', onMove);
+        handle.removeEventListener('pointerup', onEnd);
+        handle.removeEventListener('pointercancel', onEnd);
+        if (dragging) finishDrag();
+      }
+
+      function beginDrag() {
+        dragging = true; animating = true;
+        sourceEl = listEl.querySelectorAll('.demo-item')[idx];
+        if (!sourceEl) { dragging = false; animating = false; return; }
+        var rect = sourceEl.getBoundingClientRect();
+
+        clone = sourceEl.cloneNode(true);
+        clone.classList.add('demo-item--dragging');
+        clone.style.position = 'fixed';
+        clone.style.top = rect.top + 'px';
+        clone.style.left = rect.left + 'px';
+        clone.style.width = rect.width + 'px';
+        clone.style.zIndex = '100';
+        clone.style.pointerEvents = 'none';
+        clone.style.transition = 'box-shadow 100ms cubic-bezier(0.2,0,0.38,0.9), transform 0ms';
+        clone.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(clone);
+
+        placeholder = document.createElement('li');
+        placeholder.style.height = rect.height + 'px';
+        placeholder.style.background = 'var(--color-surface-base)';
+        placeholder.style.borderRadius = 'var(--radius-xs)';
+        placeholder.style.border = '2px dashed var(--color-border-decorative)';
+        placeholder.style.opacity = '0.5';
+        placeholder.style.transition = 'none';
+        placeholder.setAttribute('aria-hidden', 'true');
+
+        sourceEl.style.display = 'none';
+        listEl.insertBefore(placeholder, sourceEl);
+        originIdx = idx; dropIdx = idx;
+        announce('Dragging ' + items[idx].label);
+      }
+
+      function finishDrag() {
+        dragging = false;
+        if (!clone || !placeholder) { animating = false; return; }
+
+        var phRect = placeholder.getBoundingClientRect();
+        var baseTop = parseFloat(clone.style.top);
+        var baseLeft = parseFloat(clone.style.left);
+        var settleX = phRect.left - baseLeft;
+        var settleY = phRect.top - baseTop;
+
+        clone.style.transition = 'transform 200ms cubic-bezier(0.4,0.14,0.3,1), box-shadow 200ms cubic-bezier(0.4,0.14,0.3,1)';
+        clone.style.transform = 'translate(' + settleX + 'px,' + settleY + 'px) scale(1)';
+        clone.style.boxShadow = 'none';
+
+        setTimeout(function() {
+          if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+          if (placeholder && placeholder.parentNode) placeholder.parentNode.removeChild(placeholder);
+          if (sourceEl) sourceEl.style.display = '';
+          clone = null; placeholder = null; sourceEl = null;
+
+          if (dropIdx !== originIdx) {
+            var moved = items.splice(originIdx, 1)[0];
+            items.splice(dropIdx, 0, moved);
+            announce(items[dropIdx].label + ' moved to position ' + (dropIdx + 1) + ' of ' + items.length);
+          }
+          animating = false;
+          render();
+          if (autoSave && dropIdx !== originIdx) commitAutoSave();
+        }, 230);
+      }
+    }
+
+    /* ---- GO ---- */
+    render();
+  }
+
+  /* ===================================================
+     INSTANTIATE BOTH VARIANTS
+     =================================================== */
+  /* Variant A: arrows + deferred save + toast */
+  createDemo({
+    listEl:     document.getElementById('demoListA'),
+    btnReset:   document.getElementById('btnResetA'),
+    btnApply:   document.getElementById('btnApplyA'),
+    liveRegion: document.getElementById('liveRegionA'),
+    iconDown:   ICON_ARROW_DOWN,
+    iconUp:     ICON_ARROW_UP,
+    showToast:  true
+  });
+
+  /* Variant B: reorder icons + deferred save + NO toast + dirty tracking */
+  createDemo({
+    listEl:     document.getElementById('demoListB'),
+    btnReset:   document.getElementById('btnResetB'),
+    btnApply:   document.getElementById('btnApplyB'),
+    liveRegion: document.getElementById('liveRegionB'),
+    iconDown:   ICON_REORDER_DOWN,
+    iconUp:     ICON_REORDER_UP,
+    showToast:  false,
+    dirtyButtons: true
+  });
+
+  /* Variant C: drag only + auto-save + toast */
+  createDemo({
+    listEl:     document.getElementById('demoListC'),
+    liveRegion: document.getElementById('liveRegionC'),
+    showArrows: false,
+    autoSave:   true,
+    showToast:  true
+  });
+})();
+</script>
+</body>
+</html>
